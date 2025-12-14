@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Disk Cleanup Agent</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f5f5f5;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Chat Container */
+    #chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Message Bubbles */
+    .message {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      line-height: 1.5;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user {
+      background: #0078d4;
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .message.agent {
+      background: white;
+      color: #333;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .message.system {
+      background: #fff3cd;
+      color: #856404;
+      align-self: center;
+      font-size: 0.9em;
+      border-radius: 8px;
+    }
+
+    .message.error {
+      background: #f8d7da;
+      color: #721c24;
+      align-self: center;
+      font-size: 0.9em;
+      border-radius: 8px;
+    }
+
+    /* Markdown-like styling inside agent messages */
+    .message.agent code {
+      background: #f0f0f0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: 'Cascadia Code', 'Consolas', monospace;
+      font-size: 0.9em;
+    }
+
+    .message.agent pre {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 8px 0;
+    }
+
+    .message.agent pre code {
+      background: none;
+      padding: 0;
+      color: inherit;
+    }
+
+    .message.agent strong {
+      font-weight: 600;
+    }
+
+    .message.agent ul, .message.agent ol {
+      margin: 8px 0 8px 20px;
+    }
+
+    .message.agent li {
+      margin: 4px 0;
+    }
+
+    /* Typing Indicator */
+    .typing-indicator {
+      display: none;
+      align-self: flex-start;
+      background: white;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .typing-indicator.visible {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .typing-indicator span {
+      width: 8px;
+      height: 8px;
+      background: #999;
+      border-radius: 50%;
+      animation: bounce 1.4s infinite ease-in-out;
+    }
+
+    .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+    .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0.8); opacity: 0.5; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    /* Status Bar */
+    #status-bar {
+      background: #e8e8e8;
+      padding: 8px 16px;
+      font-size: 0.85em;
+      color: #666;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #status-bar .status-icon {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #28a745;
+    }
+
+    #status-bar .status-icon.busy {
+      background: #ffc107;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Input Area */
+    #input-area {
+      display: flex;
+      padding: 12px 16px;
+      background: white;
+      border-top: 1px solid #ddd;
+      gap: 12px;
+    }
+
+    #user-input {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid #ddd;
+      border-radius: 24px;
+      font-size: 1em;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    #user-input:focus {
+      border-color: #0078d4;
+    }
+
+    #user-input:disabled {
+      background: #f5f5f5;
+      color: #999;
+    }
+
+    #send-btn {
+      padding: 12px 24px;
+      background: #0078d4;
+      color: white;
+      border: none;
+      border-radius: 24px;
+      font-size: 1em;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    #send-btn:hover:not(:disabled) {
+      background: #106ebe;
+    }
+
+    #send-btn:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    /* Quick Actions */
+    #quick-actions {
+      display: flex;
+      gap: 8px;
+      padding: 8px 16px;
+      background: white;
+      border-top: 1px solid #eee;
+      flex-wrap: wrap;
+    }
+
+    .quick-action {
+      padding: 8px 16px;
+      background: #f0f0f0;
+      border: 1px solid #ddd;
+      border-radius: 16px;
+      font-size: 0.9em;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .quick-action:hover {
+      background: #e0e0e0;
+      border-color: #0078d4;
+    }
+  </style>
+</head>
+<body>
+  <div id="chat-container">
+    <!-- Messages will be inserted here -->
+    <div class="typing-indicator" id="typing-indicator">
+      <span></span><span></span><span></span>
+    </div>
+  </div>
+
+  <div id="status-bar">
+    <div class="status-icon" id="status-icon"></div>
+    <span id="status-text">Ready</span>
+  </div>
+
+  <div id="quick-actions">
+    <button class="quick-action" onclick="sendQuickAction('Clean up my C: drive')">Clean C: Drive</button>
+    <button class="quick-action" onclick="sendQuickAction('Find large files in Downloads')">Large Downloads</button>
+    <button class="quick-action" onclick="sendQuickAction('Find duplicate files')">Find Duplicates</button>
+    <button class="quick-action" onclick="sendQuickAction('Clear browser caches')">Browser Cache</button>
+  </div>
+
+  <div id="input-area">
+    <input 
+      type="text" 
+      id="user-input" 
+      placeholder="Ask the agent to clean up your drive..."
+      onkeypress="handleKeyPress(event)"
+    >
+    <button id="send-btn" onclick="sendMessage()">Send</button>
+  </div>
+
+  <script>
+    // State
+    let isProcessing = false;
+
+    // DOM Elements
+    const chatContainer = document.getElementById('chat-container');
+    const typingIndicator = document.getElementById('typing-indicator');
+    const statusIcon = document.getElementById('status-icon');
+    const statusText = document.getElementById('status-text');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+
+    // Add a message to the chat
+    function addMessage(message) {
+      // message: { role: 'user' | 'agent' | 'system' | 'error', content: string }
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `message ${message.role}`;
+      
+      if (message.role === 'agent') {
+        msgDiv.innerHTML = formatMarkdown(message.content);
+      } else {
+        msgDiv.textContent = message.content;
+      }
+
+      // Insert before typing indicator
+      chatContainer.insertBefore(msgDiv, typingIndicator);
+      scrollToBottom();
+    }
+
+    // Basic markdown formatting
+    function formatMarkdown(text) {
+      // Code blocks
+      text = text.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+      // Inline code
+      text = text.replace(/`([^`]+)`/g, '<code>$1</code>');
+      // Bold
+      text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      // Italic
+      text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      // Line breaks
+      text = text.replace(/\n/g, '<br>');
+      return text;
+    }
+
+    // Show/hide typing indicator
+    function setTyping(visible) {
+      typingIndicator.classList.toggle('visible', visible);
+      if (visible) scrollToBottom();
+    }
+
+    // Update status bar
+    function setStatus(text, busy = false) {
+      statusText.textContent = text;
+      statusIcon.classList.toggle('busy', busy);
+    }
+
+    // Enable/disable input
+    function setInputEnabled(enabled) {
+      isProcessing = !enabled;
+      userInput.disabled = !enabled;
+      sendBtn.disabled = !enabled;
+    }
+
+    // Scroll to bottom of chat
+    function scrollToBottom() {
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    // Send message to C# backend
+    function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text || isProcessing) return;
+
+      // Add user message to chat
+      addMessage({ role: 'user', content: text });
+      userInput.value = '';
+
+      // Notify C# backend
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(JSON.stringify({
+          type: 'user_message',
+          content: text
+        }));
+      }
+
+      // Update UI state
+      setInputEnabled(false);
+      setTyping(true);
+      setStatus('Agent is thinking...', true);
+    }
+
+    // Quick action buttons
+    function sendQuickAction(text) {
+      userInput.value = text;
+      sendMessage();
+    }
+
+    // Handle Enter key
+    function handleKeyPress(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    }
+
+    // Called from C# when agent responds
+    function onAgentResponse(content) {
+      setTyping(false);
+      addMessage({ role: 'agent', content: content });
+      setInputEnabled(true);
+      setStatus('Ready');
+    }
+
+    // Called from C# for status updates during processing
+    function onStatusUpdate(status) {
+      setStatus(status, true);
+    }
+
+    // Called from C# for system messages
+    function onSystemMessage(content) {
+      addMessage({ role: 'system', content: content });
+    }
+
+    // Called from C# for errors
+    function onError(content) {
+      setTyping(false);
+      addMessage({ role: 'error', content: content });
+      setInputEnabled(true);
+      setStatus('Error occurred');
+    }
+
+    // Called from C# when proposal is ready
+    function onProposalReady(summary) {
+      setTyping(false);
+      addMessage({ 
+        role: 'agent', 
+        content: `${summary}\n\n**The cleanup proposal is ready for review below.** Select the items you want to delete and click Execute.`
+      });
+      setInputEnabled(true);
+      setStatus('Proposal ready');
+
+      // Notify C# to show the proposal grid
+      if (window.chrome && window.chrome.webview) {
+        window.chrome.webview.postMessage(JSON.stringify({
+          type: 'show_proposal'
+        }));
+      }
+    }
+
+    // Initial greeting
+    addMessage({
+      role: 'agent',
+      content: "Hi! I'm your disk cleanup assistant. I can help you find and remove unnecessary files from your computer.\n\nTry asking me to:\n- **Clean up your C: drive**\n- **Find large files** you might not need\n- **Look for duplicates** in your folders\n- **Clear browser caches**\n\nWhat would you like me to help with?"
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WebView2 for the chat UI -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
+    
+    <!-- For Recycle Bin operations -->
+    <PackageReference Include="Microsoft.VisualBasic" Version="10.3.0" />
+    
+    <!-- Semantic Kernel for AI agent framework (add when implementing real agents) -->
+    <!-- <PackageReference Include="Microsoft.SemanticKernel" Version="1.25.0" /> -->
+    
+    <!-- Anthropic SDK (add when implementing real LLM service) -->
+    <!-- <PackageReference Include="Anthropic.SDK" Version="3.0.0" /> -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Include chat.html as a resource -->
+    <None Update="Resources\chat.html">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+</Project>
